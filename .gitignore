@@ -23,3 +23,6 @@ Thumbs.db
 # Big or generated files
 data/raw/*.zip
 *.log
+# Reports typed in on the Enter reports page (local only)
+data/entered/
+streamlit.log

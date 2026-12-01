@@ -1,0 +1,94 @@
+Parish,Community,Facility,Type,Points,Latitude (approx),Longitude (approx),Notes
+Kingston,Downtown Kingston,Kingston Public Hospital (KPH),Hospital – Major/Regional,500,17.9769,-76.7950,North Street; main hospital for south-east Jamaica
+Kingston,Downtown Kingston,Victoria Jubilee Hospital,Hospital – Specialist,450,17.9775,-76.7925,Maternity hospital beside KPH
+Kingston,Windward Road,Bellevue Hospital,Hospital – Specialist,450,17.9750,-76.7650,Psychiatric hospital
+Kingston,Downtown Kingston,Kingston Central Police Station,Police Division HQ,200,17.9700,-76.7900,Kingston Central Division
+Kingston,Denham Town,Denham Town Police Station,Police Division HQ,200,17.9800,-76.8050,Kingston Western Division
+Kingston,Elletson Road,Elletson Road Police Station,Police Division HQ,200,17.9800,-76.7750,Kingston Eastern Division
+Kingston,Downtown Kingston,York Park Fire Station,Fire Station,200,17.9760,-76.7850,Multiple units
+Kingston,Rollington Town,Rollington Town Fire Station,Fire Station,200,17.9830,-76.7730,
+Kingston,Port Royal,Port Royal Fire Station,Fire Station,200,17.9370,-76.8410,
+Kingston,Palisadoes,Norman Manley International Airport,Airport,150,17.9357,-76.7875,
+Kingston,Newport West,Port of Kingston (Kingston Container Terminal),Seaport,150,17.9800,-76.8250,
+Kingston,Marcus Garvey Drive,Petrojam Refinery,Fuel Refinery,200,17.9750,-76.8100,
+Kingston,Rockfort,Rockfort Power Station,Power Plant,300,17.9700,-76.7500,
+St Andrew,Mona,University Hospital of the West Indies (UHWI),Hospital – Major/Regional,500,18.0050,-76.7470,Teaching hospital
+St Andrew,Cross Roads,Bustamante Hospital for Children,Hospital – Specialist,450,18.0020,-76.7880,Arthur Wint Drive
+St Andrew,Liguanea,National Chest Hospital,Hospital – Specialist,450,18.0250,-76.7700,
+St Andrew,Mona,Sir John Golding Rehabilitation Centre,Hospital – Specialist,450,18.0100,-76.7480,
+St Andrew,Mona,Hope Institute Hospital,Hospital – Specialist,450,18.0150,-76.7480,Cancer care
+St Andrew,Half Way Tree,Half Way Tree Police Station,Police Division HQ,200,18.0120,-76.7980,St Andrew Central Division
+St Andrew,Hunts Bay,Hunts Bay Police Station,Police Division HQ,200,17.9950,-76.8200,St Andrew South Division
+St Andrew,Constant Spring,Constant Spring Police Station,Police Division HQ,200,18.0480,-76.7950,St Andrew North Division
+St Andrew,Half Way Tree,Half-Way-Tree Fire Station,Fire Station,200,18.0100,-76.7960,
+St Andrew,Trench Town,Trench Town Fire Station,Fire Station,200,17.9880,-76.8000,
+St Andrew,Stony Hill,Stony Hill Fire Station,Fire Station,200,18.0790,-76.7880,
+St Andrew,Hunts Bay,Hunts Bay Power Station (JPS),Power Plant,300,17.9950,-76.8300,
+St Andrew,Mona,Mona Reservoir (NWC),Water Treatment/Dam,250,18.0130,-76.7520,
+St Andrew,Hermitage,Hermitage Dam (NWC),Water Treatment/Dam,250,18.0600,-76.7400,
+St Andrew,Constant Spring,Constant Spring Water Treatment Plant (NWC),Water Treatment/Dam,250,18.0550,-76.7950,
+St Thomas,Morant Bay,Princess Margaret Hospital,Hospital – General/Community,400,17.8820,-76.4090,
+St Thomas,Morant Bay,Morant Bay Police Station,Police Division HQ,200,17.8810,-76.4100,St Thomas Division
+St Thomas,Morant Bay,Morant Bay Fire Station,Fire Station,200,17.8830,-76.4080,
+St Thomas,Yallahs,Yallahs Fire Station,Fire Station,200,17.8740,-76.5640,New station (DVRP)
+Portland,Port Antonio,Port Antonio Hospital,Hospital – General/Community,400,18.1760,-76.4500,
+Portland,Buff Bay,Buff Bay Hospital,Hospital – General/Community,400,18.2320,-76.6600,
+Portland,Port Antonio,Port Antonio Police Station,Police Division HQ,200,18.1780,-76.4510,Portland Division
+Portland,Port Antonio,Port Antonio Fire Station,Fire Station,200,18.1770,-76.4520,
+St Mary,Port Maria,Port Maria Hospital,Hospital – General/Community,400,18.3700,-76.8900,
+St Mary,Annotto Bay,Annotto Bay Hospital,Hospital – General/Community,400,18.2720,-76.7700,
+St Mary,Port Maria,Port Maria Police Station,Police Division HQ,200,18.3690,-76.8890,St Mary Division
+St Mary,Port Maria,Port Maria Fire Station,Fire Station,200,18.3680,-76.8880,
+St Mary,Boscobel,Ian Fleming International Airport,Airport,150,18.4040,-76.9690,
+St Ann,St Ann's Bay,St Ann's Bay Regional Hospital,Hospital – Major/Regional,500,18.4330,-77.2000,Regional hospital for NERHA
+St Ann,Alexandria,Alexandria Community Hospital,Hospital – General/Community,400,18.3000,-77.3500,
+St Ann,St Ann's Bay,St Ann's Bay Police Station,Police Division HQ,200,18.4360,-77.2010,St Ann Division
+St Ann,St Ann's Bay,St Ann's Bay Fire Station,Fire Station,200,18.4350,-77.1990,Verify
+St Ann,Ocho Rios,Ocho Rios Fire Station,Fire Station,200,18.4070,-77.1030,Verify
+St Ann,Brown's Town,Brown's Town Fire Station,Fire Station,200,18.3930,-77.3670,Verify
+St Ann,Ocho Rios,Lower White River Hydro Plant,Power Plant,300,18.4000,-77.0900,
+Trelawny,Falmouth,Falmouth Public General Hospital,Hospital – General/Community,400,18.4900,-77.6560,
+Trelawny,Falmouth,Falmouth Police Station,Police Division HQ,200,18.4920,-77.6550,Trelawny Division
+Trelawny,Falmouth,Falmouth Fire Station,Fire Station,200,18.4910,-77.6540,Only fire station in the parish
+Trelawny,Martha Brae,Martha Brae Water Treatment Plant (NWC),Water Treatment/Dam,250,18.4600,-77.6500,
+St James,Mount Salem,Cornwall Regional Hospital,Hospital – Major/Regional,500,18.4697,-77.9100,Main hospital for western Jamaica
+St James,Montego Bay,Western Child & Adolescent Hospital,Hospital – Specialist,450,18.4680,-77.9050,Verify location
+St James,Montego Bay,Barnett Street Police Station,Police Division HQ,200,18.4700,-77.9200,St James Division
+St James,Montego Bay,Barnett Street Fire Station,Fire Station,200,18.4690,-77.9210,
+St James,Montego Bay,Sangster International Airport,Airport,150,18.5037,-77.9134,
+St James,Bogue,Bogue Power Station (JPS),Power Plant,300,18.4580,-77.9400,
+St James,Freeport,Port of Montego Bay,Seaport,150,18.4650,-77.9400,
+St James,Great River,Great River Water Treatment Plant (NWC),Water Treatment/Dam,250,18.4300,-78.0500,On St James/Hanover border
+Hanover,Lucea,Noel Holmes Hospital,Hospital – General/Community,400,18.4510,-78.1730,
+Hanover,Lucea,Lucea Police Station,Police Division HQ,200,18.4500,-78.1740,Hanover Division
+Hanover,Lucea,Lucea Fire Station,Fire Station,200,18.4500,-78.1720,Only fire station in the parish
+Westmoreland,Savanna-la-Mar,Savanna-la-Mar Public General Hospital,Hospital – General/Community,400,18.2200,-78.1330,
+Westmoreland,Savanna-la-Mar,Savanna-la-Mar Police Station,Police Division HQ,200,18.2190,-78.1320,Westmoreland Division
+Westmoreland,Savanna-la-Mar,Savanna-la-Mar Fire Station,Fire Station,200,18.2180,-78.1310,
+Westmoreland,Paradise Park,Eight Rivers Solar Farm,Power Plant,300,18.2250,-78.1000,Verify location
+St Elizabeth,Black River,Black River Hospital,Hospital – General/Community,400,18.0260,-77.8500,
+St Elizabeth,Black River,Black River Police Station,Police Division HQ,200,18.0270,-77.8480,St Elizabeth Division — verify HQ
+St Elizabeth,Black River,Black River Fire Station,Fire Station,200,18.0250,-77.8490,Verify
+St Elizabeth,Santa Cruz,Santa Cruz Fire Station,Fire Station,200,18.0530,-77.7000,Verify
+St Elizabeth,Maggotty,Maggotty Hydro Plant,Power Plant,300,18.1600,-77.7600,
+Manchester,Mandeville,Mandeville Regional Hospital,Hospital – Major/Regional,500,18.0400,-77.5050,Regional hospital for SRHA
+Manchester,Spaldings,Percy Junor Hospital,Hospital – General/Community,400,18.1600,-77.4500,
+Manchester,Mandeville,Mandeville Police Station,Police Division HQ,200,18.0420,-77.5060,Manchester Division
+Manchester,Mandeville,Mandeville Fire Station,Fire Station,200,18.0410,-77.5040,Verify
+Manchester,Christiana,Christiana Fire Station,Fire Station,200,18.1700,-77.4900,
+Manchester,Rose Hill,Wigton Wind Farm,Power Plant,300,18.0600,-77.6000,
+Clarendon,May Pen,May Pen Hospital,Hospital – General/Community,400,17.9650,-77.2450,
+Clarendon,Chapelton,Chapelton Hospital,Hospital – General/Community,400,18.0800,-77.2700,
+Clarendon,Lionel Town,Lionel Town Community Hospital,Hospital – General/Community,400,17.8100,-77.2400,
+Clarendon,May Pen,May Pen Police Station,Police Division HQ,200,17.9660,-77.2440,Clarendon Division
+Clarendon,May Pen,May Pen Fire Station,Fire Station,200,17.9640,-77.2460,Verify
+Clarendon,Frankfield,Frankfield Fire Station,Fire Station,200,18.1400,-77.3700,
+Clarendon,Halse Hall,Jamalco Power Plant,Power Plant,300,17.9300,-77.2300,Verify location
+St Catherine,Spanish Town,Spanish Town Hospital,Hospital – General/Community,400,17.9950,-76.9550,
+St Catherine,Linstead,Linstead Hospital,Hospital – General/Community,400,18.1350,-77.0300,
+St Catherine,Spanish Town,Spanish Town Police Station,Police Division HQ,200,17.9920,-76.9570,St Catherine North Division
+St Catherine,Portmore,Gregory Park Police Station,Police Division HQ,200,17.9600,-76.8900,St Catherine South Division — verify HQ
+St Catherine,Spanish Town,Spanish Town Fire Station,Fire Station,200,17.9930,-76.9560,Verify
+St Catherine,Portmore,Portmore Fire Station,Fire Station,200,17.9550,-76.8800,Verify
+St Catherine,Linstead,Linstead Fire Station,Fire Station,200,18.1360,-77.0310,Verify
+St Catherine,Old Harbour Bay,Old Harbour Bay Power Station,Power Plant,300,17.9000,-77.1000,
