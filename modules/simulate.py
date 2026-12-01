@@ -1,0 +1,55 @@
+# modules/simulate.py
+import numpy as np
+import pandas as pd
+from config import ZONES, INCIDENT_PLAN, N_NOISE, DESCRIPTIONS, STORM_START
+
+KM = 0.009  # about 1 km in degrees (good enough for a simulation)
+
+
+def generate_storm(seed):
+    """Make one fictional storm of outage reports.
+
+    true_incident_id: 1, 2, 3... = real incident, 0 = isolated one-off report.
+    This column is the 'answer key'. The AI never sees it.
+    """
+    rng = np.random.default_rng(seed)
+    start = pd.Timestamp(STORM_START)
+    rows = []
+
+    for inc_id, (zone, east, north, n_lo, n_hi) in enumerate(INCIDENT_PLAN, start=1):
+        # Small random nudge so Storm 1 and Storm 2 are different storms
+        centre_lat = ZONES[zone]["lat"] + (north + rng.normal(0, 0.15)) * KM
+        centre_lon = ZONES[zone]["lon"] + (east + rng.normal(0, 0.15)) * KM
+        incident_start = start + pd.Timedelta(minutes=int(rng.integers(0, 180)))
+
+        for _ in range(int(rng.integers(n_lo, n_hi + 1))):
+            rows.append(
+                {
+                    "time": incident_start
+                    + pd.Timedelta(minutes=int(rng.integers(0, 25))),
+                    "latitude": centre_lat + rng.normal(0, 0.25) * KM,  # ~250 m spread
+                    "longitude": centre_lon + rng.normal(0, 0.25) * KM,
+                    "service_zone": zone,
+                    "description": str(rng.choice(DESCRIPTIONS)),
+                    "customers_affected": int(rng.integers(3, 50)),
+                    "true_incident_id": inc_id,
+                }
+            )
+
+    for _ in range(N_NOISE):
+        zone = str(rng.choice(list(ZONES)))
+        rows.append(
+            {
+                "time": start + pd.Timedelta(minutes=int(rng.integers(0, 240))),
+                "latitude": ZONES[zone]["lat"] + rng.normal(0, 3) * KM,  # ~3 km spread
+                "longitude": ZONES[zone]["lon"] + rng.normal(0, 3) * KM,
+                "service_zone": zone,
+                "description": str(rng.choice(DESCRIPTIONS)),
+                "customers_affected": int(rng.integers(1, 5)),
+                "true_incident_id": 0,
+            }
+        )
+
+    df = pd.DataFrame(rows).sort_values("time").reset_index(drop=True)
+    df.insert(0, "report_id", [f"R{i:03d}" for i in range(1, len(df) + 1)])
+    return df

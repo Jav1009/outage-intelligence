@@ -1,0 +1,7 @@
+STORM 2 RESULTS (eps = 0.6 km, min_samples = 3, tuned on Storm 1 only)
+Reports: 68 | Real incidents: 7
+
+DBSCAN   accuracy 97% | {'found': 7, 'merged': 0, 'split': 0, 'missed': 0}
+Baseline accuracy 72% | {'found': 4, 'merged': 3, 'split': 0, 'missed': 0}
+
+DBSCAN outcome per real incident: {1: 'found', 2: 'found', 3: 'found', 4: 'found', 5: 'found', 6: 'found', 7: 'found'}
