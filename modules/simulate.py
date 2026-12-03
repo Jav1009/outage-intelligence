@@ -53,3 +53,20 @@ def generate_storm(seed):
     df = pd.DataFrame(rows).sort_values("time").reset_index(drop=True)
     df.insert(0, "report_id", [f"R{i:03d}" for i in range(1, len(df) + 1)])
     return df
+
+def make_live_reports(zone, east_km, north_km, n, first_time, seed, start_number=1, description=None):
+    """Make n demo reports near a spot you choose (km from a zone centre)."""
+    rng = np.random.default_rng(seed)
+    rows = []
+    for k in range(n):
+        rows.append({
+            "report_id": f"L{start_number + k:03d}",
+            "time": first_time + pd.Timedelta(minutes=int(rng.integers(0, 10))),
+            "latitude": ZONES[zone]["lat"] + (north_km + rng.normal(0, 0.25)) * KM,
+            "longitude": ZONES[zone]["lon"] + (east_km + rng.normal(0, 0.25)) * KM,
+            "service_zone": zone,
+            "description": description or str(rng.choice(DESCRIPTIONS)),
+            "customers_affected": int(rng.integers(3, 50)),
+            "true_incident_id": 99,   # 99 = live demo incident
+        })
+    return pd.DataFrame(rows)

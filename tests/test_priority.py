@@ -27,6 +27,14 @@ def test_tie_break():
     out = build_priority_list(pd.DataFrame(rows))
     assert out["incident"].tolist() == [3, 2, 1]
 
+def test_keywords():
+    t = pd.Timestamp("2026-11-20 18:00")
+    rows = [dict(time=t, service_zone="Zone East", customers_affected=20,
+                 predicted_incident_id=1, description="Sparks seen near pole")] * 3
+    off = build_priority_list(pd.DataFrame(rows))
+    on = build_priority_list(pd.DataFrame(rows), use_keywords=True, min_hazard=3)
+    assert off["priority"].iloc[0] == "Routine"   # 60 customers
+    assert on["priority"].iloc[0] == "High"       # raised one level
 
 if __name__ == "__main__":
     test_levels()

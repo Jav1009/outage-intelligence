@@ -10,8 +10,8 @@ ZONES = {
     "Zone North":   {"lat": 18.05, "lon": -76.80, "hospital": True},
     "Zone East":    {"lat": 18.00, "lon": -76.80, "hospital": False},
     "Zone West":    {"lat": 17.97, "lon": -76.92, "hospital": False},
-    "Zone South":   {"lat": 17.93, "lon": -76.85, "hospital": True},
-    "Zone Harbour": {"lat": 17.95, "lon": -76.78, "hospital": False},
+    "Zone South":   {"lat": 17.95, "lon": -76.88, "hospital": True},   # was 17.93, -76.85
+    "Zone Harbour": {"lat": 17.97, "lon": -76.74, "hospital": False},  # was 17.95, -76.78                                      
 }
 
 # One row per real incident:
@@ -44,3 +44,7 @@ MIN_SAMPLES = 3
 # Priority rules (from the proposal)
 CRITICAL_CUSTOMERS = 300   # 300 or more customers = Critical
 HIGH_CUSTOMERS = 100       # 100 to 299 = High; under 100 = Routine
+
+# Optional rules (stretch goal)
+HAZARD_WORDS = ["sparks", "line down"]
+HAZARD_MIN_REPORTS = 3   # hazard reports needed to raise an incident one level

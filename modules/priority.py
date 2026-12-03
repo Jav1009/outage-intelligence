@@ -1,8 +1,10 @@
 # modules/priority.py
 import pandas as pd
-from config import ZONES, CRITICAL_CUSTOMERS, HIGH_CUSTOMERS
+from config import (ZONES, CRITICAL_CUSTOMERS, HIGH_CUSTOMERS,
+                    HAZARD_WORDS, HAZARD_MIN_REPORTS)
 
 LEVEL_ORDER = {"Critical": 0, "High": 1, "Routine": 2}
+RAISE = {"Routine": "High", "High": "Critical", "Critical": "Critical"}
 
 
 def priority_level(customers, has_hospital):
@@ -21,10 +23,21 @@ def priority_level(customers, has_hospital):
     return "Routine", f"{customers} customers affected (under 100)"
 
 
-def build_priority_list(df, pred_col="predicted_incident_id"):
+def count_hazard_reports(g):
+    """How many reports in this incident mention a hazard word."""
+    text = g["description"].str.lower()
+    hit = pd.Series(False, index=g.index)
+    for word in HAZARD_WORDS:
+        hit |= text.str.contains(word, regex=False)
+    return int(hit.sum())
+
+
+def build_priority_list(df, pred_col="predicted_incident_id",
+                        use_keywords=False, min_hazard=HAZARD_MIN_REPORTS):
     """One row per possible incident, ranked most urgent first.
 
     Tie-break: more customers first, then more reports.
+    Optional: raise an incident one level if enough reports mention a hazard word.
     """
     rows = []
     for inc_id, g in df[df[pred_col] != 0].groupby(pred_col):
@@ -32,12 +45,22 @@ def build_priority_list(df, pred_col="predicted_incident_id"):
         customers = int(g["customers_affected"].sum())
         has_hospital = any(ZONES[z]["hospital"] for z in zones)
         level, reason = priority_level(customers, has_hospital)
+
+        row_extra = {}
+        if use_keywords:
+            hazards = count_hazard_reports(g)
+            row_extra["hazard_reports"] = hazards
+            if hazards >= min_hazard and level != "Critical":
+                level = RAISE[level]
+                reason += f"; raised one level ({hazards} hazard reports)"
+
         rows.append({
             "incident": inc_id,
             "priority": level,
             "reason": reason,
             "customers_affected": customers,
             "reports": len(g),
+            **row_extra,
             "zones": ", ".join(zones),
             "first_report": g["time"].min(),
         })
