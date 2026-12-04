@@ -1,0 +1,7 @@
+10 test storms (seeds 301 to 310), locked settings 0.4 km / 3 reports
+
+                            mean_accuracy  worst_accuracy  best_accuracy  incidents_found_per_storm  total_merged  total_split  total_missed
+method                                                                                                                                      
+DBSCAN (locked settings)            0.882           0.763          0.973                        6.0             7            2             1
+Distance rule (no minimum)          0.900           0.789          0.973                        6.0             7            3             0
+Zone baseline                       0.720           0.686          0.750                        4.4            26            0             0

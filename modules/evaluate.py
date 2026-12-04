@@ -48,3 +48,50 @@ def incident_summary(df, pred_col=PRED, true_col=TRUE):
     for outcome in incident_outcomes(df, pred_col, true_col).values():
         result[outcome] += 1
     return result
+
+
+def score_storms(seeds, eps_km, min_samples):
+    """Score DBSCAN and both baselines on several storms. One row per storm and method."""
+    import pandas as pd
+    from modules.simulate import generate_storm
+    from modules.cluster import cluster_reports, baseline_by_zone, baseline_distance_rule
+
+    rows = []
+    for seed in seeds:
+        storm = generate_storm(seed)
+        methods = {
+            "DBSCAN (locked settings)": cluster_reports(storm, eps_km, min_samples),
+            "Distance rule (no minimum)": baseline_distance_rule(storm, eps_km),
+            "Zone baseline": baseline_by_zone(storm),
+        }
+        for name, out in methods.items():
+            rows.append({"seed": seed, "method": name, "reports": len(storm),
+                         "accuracy": cluster_accuracy(out), **incident_summary(out)})
+    return pd.DataFrame(rows)
+
+
+def summarise_storms(res):
+    """Mean, worst and best accuracy plus found/merged/split/missed totals per method."""
+    return res.groupby("method").agg(
+        mean_accuracy=("accuracy", "mean"),
+        worst_accuracy=("accuracy", "min"),
+        best_accuracy=("accuracy", "max"),
+        incidents_found_per_storm=("found", "mean"),
+        total_merged=("merged", "sum"),
+        total_split=("split", "sum"),
+        total_missed=("missed", "sum"),
+    ).round(3)
+
+
+def eps_sweep(seeds, eps_values, min_samples):
+    """Mean accuracy of DBSCAN on several storms for each distance setting."""
+    import pandas as pd
+    from modules.simulate import generate_storm
+    from modules.cluster import cluster_reports
+
+    storms = [generate_storm(s) for s in seeds]
+    rows = []
+    for eps in eps_values:
+        accs = [cluster_accuracy(cluster_reports(s, eps, min_samples)) for s in storms]
+        rows.append({"eps_km": eps, "mean_accuracy": sum(accs) / len(accs), "worst_accuracy": min(accs)})
+    return pd.DataFrame(rows)

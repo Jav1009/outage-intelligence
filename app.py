@@ -1,14 +1,23 @@
 # app.py
-import numpy as np
 import pandas as pd
 import plotly.express as px
 import streamlit as st
 
-from config import SEED_STORM1, SEED_STORM2, EPS_KM, MIN_SAMPLES, ZONES, DESCRIPTIONS, HAZARD_MIN_REPORTS
+from config import (SEED_STORM1, SEED_STORM2, EPS_KM, MIN_SAMPLES, ZONES, DESCRIPTIONS,
+                    HOSPITAL_RADIUS_KM, TUNE_SEEDS, TEST_SEEDS, STORM_START,
+                    MAX_CUSTOMERS_PER_REPORT)
 from modules.simulate import generate_storm, make_live_reports
 from modules.cluster import cluster_reports, baseline_by_zone
-from modules.evaluate import cluster_accuracy, incident_summary, incident_outcomes
-from modules.priority import build_priority_list
+from modules.evaluate import (cluster_accuracy, incident_summary, incident_outcomes,
+                              score_storms, summarise_storms, eps_sweep)
+from modules.priority import build_priority_list, isolated_hazard_reports
+from modules.jamaica_map import make_report_map, make_pin_map, label, ISLAND, STORM_AREA
+from modules.report_store import (load_entered_reports, add_entered_report,
+                                  clear_entered_reports, as_analysis_reports)
+
+OFFLINE = "Jamaica outline (offline)"
+ONLINE = "OpenStreetMap (needs internet)"
+PAGES = ["1. Map and incidents", "2. Priority list", "3. Accuracy check", "4. Enter reports"]
 
 st.set_page_config(page_title="Outage Intelligence", layout="wide")
 st.title("⚡ Outage Intelligence")
@@ -16,106 +25,64 @@ st.warning(
     "Research Prototype: Simulated Utility Data. Zones, hospitals and reports are fictional."
 )
 
-GREY = "#9e9e9e"
-PALETTE = px.colors.qualitative.Dark24
-OFFLINE = "Offline (no map tiles)"
-ONLINE = "OpenStreetMap (needs internet)"
-
 
 @st.cache_data
 def load_storm(seed):
     return generate_storm(seed)
 
 
-def label(incident_id):
-    return "Isolated" if incident_id == 0 else f"Incident {incident_id}"
+@st.cache_data
+def test_storm_scores():
+    return score_storms(TEST_SEEDS, EPS_KM, MIN_SAMPLES)
 
 
-def colour_map(ids):
-    cmap = {"Isolated": GREY}
-    for i in sorted(set(ids)):
-        if i != 0:
-            cmap[label(i)] = PALETTE[(i - 1) % len(PALETTE)]
-    return cmap
+@st.cache_data
+def tuning_curve():
+    return eps_sweep(TUNE_SEEDS, [0.2, 0.25, 0.3, 0.35, 0.4, 0.45, 0.5, 0.6, 0.7, 0.8, 1.0], MIN_SAMPLES)
 
 
-def make_map(data, column, title, background):
-    plot = data.copy()
-    plot["group"] = plot[column].map(label)
-    cmap = colour_map(plot[column])
-    hover = ["report_id", "time", "service_zone", "description", "customers_affected"]
-
-    if background == OFFLINE:
-        fig = px.scatter(
-            plot,
-            x="longitude",
-            y="latitude",
-            color="group",
-            color_discrete_map=cmap,
-            hover_data=hover,
-            height=540,
-            title=title,
-        )
-        fig.add_scatter(
-            x=[z["lon"] for z in ZONES.values()],
-            y=[z["lat"] for z in ZONES.values()],
-            mode="markers+text",
-            text=[
-                n + (" (hospital)" if z["hospital"] else "") for n, z in ZONES.items()
-            ],
-            textposition="top center",
-            marker=dict(symbol="square", size=9, color="black"),
-            showlegend=False,
-            hoverinfo="skip",
-        )
-        # keep distances roughly true: 1 degree of longitude is shorter than 1 of latitude
-        fig.update_yaxes(scaleanchor="x", scaleratio=1 / np.cos(np.radians(18)))
-        fig.update_xaxes(title="Longitude")
-        fig.update_yaxes(title="Latitude")
-    else:
-        fig = px.scatter_map(
-            plot,
-            lat="latitude",
-            lon="longitude",
-            color="group",
-            color_discrete_map=cmap,
-            hover_data=hover,
-            zoom=10,
-            height=540,
-            map_style="open-street-map",
-            title=title,
-            center=dict(lat=plot["latitude"].mean(), lon=plot["longitude"].mean()),
-        )
-    fig.update_traces(marker=dict(size=11), selector=dict(mode="markers"))
+def show_map(data, column, title, truth=False, priority=None):
+    kind = "offline" if background == OFFLINE else "online"
+    fig = make_report_map(data, column, title, kind, view=map_view, truth=truth,
+                          priority=priority)
     st.plotly_chart(fig, width="stretch")
 
 
 # ---------------- Sidebar ----------------
-page = st.sidebar.radio(
-    "Page", ["1. Map and incidents", "2. Priority list", "3. Accuracy check"]
-)
+page = st.sidebar.radio("Page", PAGES)
 
 st.sidebar.header("Explore")
 storm_choice = st.sidebar.selectbox(
     "Storm to show", ["Storm 2 (reported)", "Storm 1 (tuning)"]
 )
 seed = SEED_STORM2 if storm_choice.startswith("Storm 2") else SEED_STORM1
+
+
+def reset_to_locked():
+    st.session_state["eps_km"] = float(EPS_KM)
+    st.session_state["min_samples"] = int(MIN_SAMPLES)
+
+
 eps_km = st.sidebar.slider(
-    "Max distance between reports (km)", 0.1, 3.0, float(EPS_KM), 0.1
+    "Max distance between reports (km)", 0.1, 3.0, float(EPS_KM), 0.1, key="eps_km"
 )
 min_samples = st.sidebar.slider(
-    "Min reports to form an incident", 2, 10, int(MIN_SAMPLES)
+    "Min reports to form an incident", 2, 10, int(MIN_SAMPLES), key="min_samples"
 )
+st.sidebar.button("Reset to locked settings", on_click=reset_to_locked)
+
+exploring = (round(eps_km, 2), min_samples) != (round(EPS_KM, 2), MIN_SAMPLES)
+if exploring and page[0] in "12":
+    st.error(
+        f"Exploring: these settings ({eps_km} km, {min_samples} reports) were NOT tested. "
+        f"The tested, locked settings are {EPS_KM} km and {MIN_SAMPLES} reports."
+    )
+
 background = st.sidebar.radio("Map background", [OFFLINE, ONLINE])
+map_view = st.sidebar.radio("Map view", [STORM_AREA, ISLAND], horizontal=True)
 st.sidebar.caption(
     "Sliders affect pages 1 and 2 only. Page 3 always uses the locked settings."
 )
-if (eps_km, min_samples) != (EPS_KM, MIN_SAMPLES):
-    st.sidebar.info(f"Locked settings are {EPS_KM} km and {MIN_SAMPLES} reports.")
-
-st.sidebar.header("Priority options")
-use_keywords = st.sidebar.checkbox("Raise priority for hazard words (sparks, line down)", value=False)
-min_hazard = st.sidebar.slider("Hazard reports needed", 1, 5, HAZARD_MIN_REPORTS)
 
 # ---------------- Live demo reports (pages 1 and 2 only) ----------------
 if "live" not in st.session_state:
@@ -149,41 +116,53 @@ if st.sidebar.button("Clear added reports"):
 
 st.sidebar.caption("Added reports are for the demo only. Page 3 ignores them.")
 
-storm = pd.concat([base_storm, st.session_state.live], ignore_index=True)
+# Reports typed in on page 4 can be mixed into pages 1 and 2
+entered = as_analysis_reports(load_entered_reports())
+use_entered = False
+if len(entered):
+    use_entered = st.sidebar.checkbox(f"Include {len(entered)} entered report(s)", value=True)
+
+parts = [base_storm, st.session_state.live] + ([entered] if use_entered else [])
+storm = pd.concat([p for p in parts if len(p)], ignore_index=True)
 df = cluster_reports(storm, eps_km, min_samples)
 
 # ---------------- Page 1 ----------------
 if page.startswith("1"):
     st.subheader("Map and incidents")
+    n_incidents = df.loc[df["predicted_incident_id"] != 0, "predicted_incident_id"].nunique()
     c1, c2, c3 = st.columns(3)
     c1.metric("Reports", len(df))
-    c2.metric(
-        "Possible incidents",
-        df.loc[df["predicted_incident_id"] != 0, "predicted_incident_id"].nunique(),
-    )
+    c2.metric("Possible incidents", n_incidents)
     c3.metric("Isolated reports", int((df["predicted_incident_id"] == 0).sum()))
 
+    pr = build_priority_list(df)
     tab_ai, tab_truth = st.tabs(
         ["AI grouping (DBSCAN)", "Answer key (simulation only)"]
     )
     with tab_ai:
-        make_map(
-            df,
-            "predicted_incident_id",
-            "Possible incidents (grey = isolated report)",
-            background,
-        )
+        show_map(df, "predicted_incident_id",
+                 "Possible incidents (grey = isolated report)",
+                 priority=pr)
     with tab_truth:
-        make_map(
-            df,
-            "true_incident_id",
-            "Real simulated incidents (grey = isolated report)",
-            background,
-        )
+        show_map(df, "true_incident_id",
+                 "Real simulated incidents (grey = isolated report)", truth=True)
     st.caption(
+        "Legend: incidents are listed in number order with their priority rank, isolated reports "
+        f"last. Red dot = fictional hospital; the red ring is {HOSPITAL_RADIUS_KM:g} km around it. "
+        "Hover over any dot for details. "
         "DBSCAN groups reports by place only. It does not know the cause of any outage."
     )
 
+    with st.expander("Incidents at a glance (text version of the map legend)"):
+        glance = (
+            df[df["predicted_incident_id"] != 0]
+            .groupby("predicted_incident_id")
+            .agg(reports=("report_id", "size"),
+                 zones=("service_zone", lambda z: ", ".join(sorted(set(z)))))
+            .reset_index()
+        )
+        glance.insert(0, "Incident", glance.pop("predicted_incident_id").map(label))
+        st.dataframe(glance, width="stretch", hide_index=True)
     with st.expander("All reports"):
         st.dataframe(df, width="stretch", hide_index=True)
 
@@ -193,54 +172,107 @@ elif page.startswith("2"):
     st.caption(
         "Ranked by written rules, not by AI. The AI part is the grouping on page 1."
     )
-    pr = build_priority_list(df, use_keywords=use_keywords, min_hazard=min_hazard)
+    pr = build_priority_list(df)
 
     def colour_row(row):
         colours = {"Critical": "#f8d7da", "High": "#fff3cd", "Routine": "#d4edda"}
-        return [f"background-color: {colours[row['priority']]}; color: black"] * len(
-            row
-        )
+        return [f"background-color: {colours[row['priority']]}; color: black"] * len(row)
 
-    st.dataframe(pr.style.apply(colour_row, axis=1), width="stretch", hide_index=True)
+    if pr.empty:
+        st.info("No possible incidents with these settings.")
+    else:
+        shown = pr.drop(columns=["latitude", "longitude"])
+        st.dataframe(shown.style.apply(colour_row, axis=1), width="stretch", hide_index=True,
+                     column_config={"safety": st.column_config.TextColumn("Safety check", width="medium"),
+                                    "reason": st.column_config.TextColumn("Reason", width="large")})
+        st.download_button("Download priority list (CSV)", shown.to_csv(index=False),
+                           file_name="priority_list.csv", mime="text/csv")
+    st.caption(
+        "Customers affected = the sum of the customers named in each report of the incident. "
+        "Two reports may describe the same customers, so treat it as an upper estimate."
+    )
 
+    st.markdown("**Isolated reports needing attention** (hazard wording, no nearby incident)")
+    iso = isolated_hazard_reports(df)
+    if iso.empty:
+        st.caption("None in this storm.")
+    else:
+        st.dataframe(iso, width="stretch", hide_index=True)
     with st.expander("The rules"):
         st.markdown(
-            "- **Critical:** a fictional hospital in the zone, or 300+ customers affected\n"
+            f"- **Critical:** a fictional hospital within {HOSPITAL_RADIUS_KM:g} km of the "
+            "incident centre, or 300+ customers affected\n"
             "- **High:** 100 to 299 customers affected\n"
             "- **Routine:** under 100 customers affected\n"
-            "- **Tie-break:** more customers first, then more reports"
+            "- **Tie-break:** more customers first, then more reports\n"
+            "- **Safety check:** shown separately when a report says sparks or line down. "
+            "It never changes the priority level."
         )
 
 # ---------------- Page 3 ----------------
-else:
-    st.subheader("Accuracy check: Storm 2")
+elif page.startswith("3"):
+    st.subheader("Accuracy check")
+    scores = test_storm_scores()
+    summary = summarise_storms(scores)
     st.caption(
-        f"Settings were tuned on Storm 1 only and locked at {EPS_KM} km and {MIN_SAMPLES} reports. "
-        "Storm 2 was never used for tuning."
+        f"Locked settings: {EPS_KM} km and {MIN_SAMPLES} reports. Our first settings (0.6 km) were "
+        "tuned on one easy storm: they scored 100% there but only 85% on 10 new storms "
+        "(docs/multi_storm_results_first_try.txt). So we re-tuned on 10 storms "
+        f"(seeds {TUNE_SEEDS[0]} to {TUNE_SEEDS[-1]}) and tested once on {len(TEST_SEEDS)} new "
+        f"storms (seeds {TEST_SEEDS[0]} to {TEST_SEEDS[-1]}). Nothing was changed after that test."
     )
+    dbscan = summary.loc["DBSCAN (locked settings)"]
+    zone = summary.loc["Zone baseline"]
+    c1, c2, c3 = st.columns(3)
+    c1.metric("DBSCAN: mean placed correctly", f"{dbscan['mean_accuracy']:.0%}",
+              help=f"Worst storm {dbscan['worst_accuracy']:.0%}, best {dbscan['best_accuracy']:.0%}")
+    c2.metric("Zone baseline: mean placed correctly", f"{zone['mean_accuracy']:.0%}",
+              help=f"Worst storm {zone['worst_accuracy']:.0%}, best {zone['best_accuracy']:.0%}")
+    c3.metric("DBSCAN: incidents found per storm", f"{dbscan['incidents_found_per_storm']:.1f} of 7")
+
+    st.markdown(f"**Results over {len(TEST_SEEDS)} test storms (mean and range)**")
+    nice = summary.rename(columns=lambda c: c.replace("_", " ").capitalize())
+    pct = ["Mean accuracy", "Worst accuracy", "Best accuracy"]
+    st.dataframe(nice.style.format({**{c: "{:.0%}" for c in pct}, "Incidents found per storm": "{:.1f}"}),
+                 width="stretch")
+    st.markdown("**Accuracy in each test storm**")
+    per_storm = scores.pivot(index="seed", columns="method", values="accuracy")
+    st.dataframe(per_storm.style.format("{:.0%}"), width="stretch")
+    rule = summary.loc["Distance rule (no minimum)"]
+    gap = dbscan["mean_accuracy"] - rule["mean_accuracy"]
+    verdict = ("DBSCAN scored higher than" if gap > 0.005 else
+               "DBSCAN scored about the same as" if gap > -0.005 else
+               "DBSCAN scored lower than")
+    st.caption(
+        "The distance rule uses the same distance setting as DBSCAN but has no minimum-group rule. "
+        f"It is a stronger no-AI baseline than grouping by zone. On these storms {verdict} the "
+        f"distance rule ({dbscan['mean_accuracy']:.1%} against {rule['mean_accuracy']:.1%}), "
+        "so DBSCAN's clear gain is over the zone baseline only."
+    )
+
+    st.markdown("**How the distance setting changes accuracy (tuning storms)**")
+    curve = tuning_curve()
+    fig = px.line(curve, x="eps_km", y=["mean_accuracy", "worst_accuracy"], markers=True,
+                  labels={"eps_km": "Max distance between reports (km)", "value": "Placed correctly",
+                          "variable": ""}, height=320)
+    fig.add_vline(x=EPS_KM, line_dash="dash", annotation_text="locked")
+    fig.update_yaxes(tickformat=".0%", range=[0.5, 1.0])
+    st.plotly_chart(fig, width="stretch")
+
+    st.markdown("**One example storm: Storm 2**")
     storm2 = load_storm(SEED_STORM2)
     ai = cluster_reports(storm2, EPS_KM, MIN_SAMPLES)
     base = baseline_by_zone(storm2)
-
-    c1, c2, c3 = st.columns(3)
-    c1.metric("Reports", len(storm2))
-    c2.metric("DBSCAN: placed correctly", f"{cluster_accuracy(ai):.0%}")
-    c3.metric("Baseline (by zone): placed correctly", f"{cluster_accuracy(base):.0%}")
-
     ai_s, base_s = incident_summary(ai), incident_summary(base)
     table = pd.DataFrame(
         [
-            {"Method": "DBSCAN", **{k.capitalize(): v for k, v in ai_s.items()}},
-            {
-                "Method": "Baseline (group by zone)",
-                **{k.capitalize(): v for k, v in base_s.items()},
-            },
+            {"Method": "DBSCAN", "Placed correctly": f"{cluster_accuracy(ai):.0%}",
+             **{k.capitalize(): v for k, v in ai_s.items()}},
+            {"Method": "Baseline (group by zone)", "Placed correctly": f"{cluster_accuracy(base):.0%}",
+             **{k.capitalize(): v for k, v in base_s.items()}},
         ]
     )
-    st.markdown("**Real incidents: found, merged, split or missed**")
     st.dataframe(table, width="stretch", hide_index=True)
-
-    st.markdown("**Outcome for each real incident**")
     ai_o, base_o = incident_outcomes(ai), incident_outcomes(base)
     per_incident = pd.DataFrame(
         {
@@ -253,6 +285,65 @@ else:
 
     st.markdown(
         "**Limits:** the data is simulated, so this shows the software works, not that it would work "
-        "on real outage reports. The answer key comes from our own simulation. "
-        "Results come from one storm."
+        "on real outage reports. The answer key comes from our own simulation, and the simulation "
+        "suits DBSCAN. Storm 2 is one example, not the headline: use the 10-storm mean."
     )
+
+# ---------------- Page 4 ----------------
+else:
+    st.subheader("Enter reports")
+    st.caption(
+        "Type in an outage report for a fictional zone. It appears on pages 1 and 2 (tick the "
+        "box in the sidebar). Entered reports have no answer key, so page 3 never uses them."
+    )
+    form_side, map_side = st.columns([3, 2])
+    with form_side:
+        zone = st.selectbox("Zone", list(ZONES), key="entry_zone")
+        left, right = st.columns(2)
+        lat = left.number_input("Latitude", value=float(ZONES[zone]["lat"]), format="%.4f",
+                                step=0.001, key=f"entry_lat_{zone}")
+        lon = right.number_input("Longitude", value=float(ZONES[zone]["lon"]), format="%.4f",
+                                 step=0.001, key=f"entry_lon_{zone}")
+        day_col, time_col = st.columns(2)
+        start = pd.Timestamp(STORM_START)
+        day = day_col.date_input("Date", value=start.date())
+        clock = time_col.time_input("Time", value=start.time())
+        description = st.selectbox("What happened", DESCRIPTIONS, accept_new_options=True,
+                                   help="Pick from the list or type what the customer said.")
+        customers = st.number_input("Customers affected", min_value=0,
+                                    max_value=MAX_CUSTOMERS_PER_REPORT * 2, value=5, step=1)
+    with map_side:
+        st.plotly_chart(make_pin_map(lat, lon), width="stretch")
+
+    if "saved_msg" in st.session_state:
+        st.success(st.session_state.pop("saved_msg"))
+    if st.button("Save report", type="primary"):
+        report = {
+            "time": pd.Timestamp.combine(day, clock),
+            "latitude": lat,
+            "longitude": lon,
+            "service_zone": zone,
+            "description": description or "",
+            "customers_affected": int(customers),
+        }
+        try:
+            add_entered_report(report)
+        except ValueError as error:
+            for problem in error.args[0]:
+                st.error(problem)
+        except OSError as error:
+            st.error(f"Could not save the report: {error}")
+        else:
+            st.session_state["saved_msg"] = f"Saved: {customers} customers in {zone}."
+            st.rerun()   # so the sidebar count and the saved table update
+
+    saved = load_entered_reports()
+    st.markdown("**Saved reports**")
+    if saved.empty:
+        st.info("No reports entered yet.")
+    else:
+        st.dataframe(saved, width="stretch", hide_index=True)
+        sure = st.checkbox("I want to delete all entered reports")
+        if st.button("Delete all entered reports", disabled=not sure):
+            clear_entered_reports()
+            st.rerun()

@@ -23,3 +23,8 @@ Thumbs.db
 # Big or generated files
 data/raw/*.zip
 *.log
+
+# Downloaded zips and reports typed in while testing
+*.zip
+data/entered/
+.pytest_cache/

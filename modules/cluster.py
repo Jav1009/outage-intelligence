@@ -30,3 +30,13 @@ def baseline_by_zone(df):
     out["predicted_incident_id"] = out["service_zone"].map(codes)
     return out
 
+def baseline_distance_rule(df, eps_km=0.6):
+    """No-minimum baseline: join any reports within eps_km of each other.
+
+    Same distance rule as DBSCAN, but with the minimum-group-size rule switched
+    off. A report that ends up alone is treated as isolated.
+    """
+    out = cluster_reports(df, eps_km=eps_km, min_samples=1)
+    sizes = out["predicted_incident_id"].map(out["predicted_incident_id"].value_counts())
+    out.loc[sizes == 1, "predicted_incident_id"] = 0
+    return out

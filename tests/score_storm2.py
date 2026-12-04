@@ -12,7 +12,7 @@ ai = cluster_reports(storm2, EPS_KM, MIN_SAMPLES)
 base = baseline_by_zone(storm2)
 
 lines = [
-    f"STORM 2 RESULTS (eps = {EPS_KM} km, min_samples = {MIN_SAMPLES}, tuned on Storm 1 only)",
+    f"STORM 2 RESULTS (eps = {EPS_KM} km, min_samples = {MIN_SAMPLES}, locked from the 10-storm tuning, Storm 2 not used)",
     f"Reports: {len(storm2)} | Real incidents: {storm2['true_incident_id'].nunique() - 1}",
     "",
     f"DBSCAN   accuracy {cluster_accuracy(ai):.0%} | {incident_summary(ai)}",

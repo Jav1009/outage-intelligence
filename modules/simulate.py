@@ -1,8 +1,7 @@
 # modules/simulate.py
 import numpy as np
 import pandas as pd
-from config import ZONES, INCIDENT_PLAN, N_NOISE, DESCRIPTIONS, STORM_START
-
+from config import ZONES, INCIDENT_PLAN, N_NOISE, DESCRIPTIONS, STORM_START, HAZARD_WORDS
 KM = 0.009  # about 1 km in degrees (good enough for a simulation)
 
 
@@ -52,7 +51,7 @@ def generate_storm(seed):
 
     df = pd.DataFrame(rows).sort_values("time").reset_index(drop=True)
     df.insert(0, "report_id", [f"R{i:03d}" for i in range(1, len(df) + 1)])
-    return df
+    return assign_wording (df, seed)
 
 def make_live_reports(zone, east_km, north_km, n, first_time, seed, start_number=1, description=None):
     """Make n demo reports near a spot you choose (km from a zone centre)."""
@@ -70,3 +69,29 @@ def make_live_reports(zone, east_km, north_km, n, first_time, seed, start_number
             "true_incident_id": 99,   # 99 = live demo incident
         })
     return pd.DataFrame(rows)
+
+HAZARD_DESCRIPTIONS = [d for d in DESCRIPTIONS if any(w in d.lower() for w in HAZARD_WORDS)]
+NORMAL_DESCRIPTIONS = [d for d in DESCRIPTIONS if d not in HAZARD_DESCRIPTIONS]
+
+
+def assign_wording(df, seed):
+    """Put hazard wording in only SOME incidents (plus a few isolated reports).
+
+    Uses its own random generator, so locations, times and scores do not change.
+    """
+    rng = np.random.default_rng(seed + 5000)
+    out = df.copy()
+    incident_ids = sorted(i for i in out["true_incident_id"].unique() if i != 0)
+    n_hazard = max(1, round(len(incident_ids) * 0.3))        # about 2 of 7
+    hazard_incidents = set(int(i) for i in rng.choice(incident_ids, size=n_hazard, replace=False))
+
+    for idx, row in out.iterrows():
+        inc = int(row["true_incident_id"])
+        if inc in hazard_incidents:
+            pool = HAZARD_DESCRIPTIONS if rng.random() < 0.6 else NORMAL_DESCRIPTIONS
+        elif inc == 0:
+            pool = HAZARD_DESCRIPTIONS if rng.random() < 0.15 else NORMAL_DESCRIPTIONS
+        else:
+            pool = NORMAL_DESCRIPTIONS
+        out.at[idx, "description"] = str(rng.choice(pool))
+    return out
