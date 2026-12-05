@@ -1,0 +1,22 @@
+Hazard wording, 806 reports from 10 messy TEST storms (seeds 501 to 510)
+Model trained on seeds 401-410 wording only; test wording is different.
+
+                     precision  recall  caught  missed  false_alarms
+method                                                              
+Keywords (baseline)        0.0     0.0       0     134            58
+Text model                 1.0     1.0     134       0             0
+
+Phrases either method got wrong:
+
+                                    phrase  is_hazard  keywords  model  reports
+              A wire is touching the fence       True     False   True       14
+               Branch pulled the wire down       True     False   True       13
+ Burning smell coming from the utility box       True     False   True       14
+Electrical cable lying across the sidewalk       True     False   True       15
+       Flames on the pole after a loud pop       True     False   True       13
+        Lines hanging down near the market       True     False   True       18
+         No sparks, no fire, just no power      False      True  False       58
+             Pole collapsed after the wind       True     False   True       13
+          Power pole leaning over the road       True     False   True        9
+        Saw a big spark when the wind blew       True     False   True       18
+                    Transformer is smoking       True     False   True        7

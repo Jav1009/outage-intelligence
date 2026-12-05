@@ -18,6 +18,12 @@ All data in this project is **fictional**. It shows the software works; it canno
 | Parish outlines | `data/demo/jamaica_parishes.geojson`: geoBoundaries ADM1, simplified. Credit geoBoundaries and check the licence before publishing. |
 | Entered reports | Typed in on page 4; saved in `data/entered/entered_reports.csv`; customers per report limited to 1 to 500 (an assumption); latitude 17.6 to 18.6 and longitude -78.5 to -76.1. They have no answer key and are never used for accuracy. |
 
+## Messy storms and wording (added 5 Dec)
+
+Messy storms start from a clean storm, then (own random generator, seed + 9000): 0.3 km extra location error on each report; 2 incidents stretched along a random line 1.2 km long; each incident has a 30% chance of keeping only 45 to 65% of its reports; 12% of reports are duplicated a few minutes later; 25% of reports arrive 30 to 150 minutes late; 12 extra isolated reports spread about 4 km. Every number is an assumption, not measured. Time is not used by the grouping, so late reports only change report order.
+
+Wording (`modules/wording.py`): 40 invented training phrases (seeds 401 to 410) and 21 different held-out test phrases (all other messy seeds). Hazard wording goes in about 30% of incidents (60% of their reports) and 15% of isolated reports. One test phrase, "No sparks, no fire, just no power", is deliberately a false alarm for the keyword rule. All phrases were written by the same author, which makes the hazard test easier than a real one.
+
 ## Priority rules
 
 Critical: a fictional hospital within 1 km of the incident centre (the average position of its reports), or 300+ customers. High: 100 to 299. Routine: under 100. "Customers affected" adds up the customers named in each report, so it may double count.

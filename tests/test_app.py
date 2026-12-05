@@ -40,3 +40,17 @@ def test_exploring_warning_and_reset():
     assert any("Exploring" in e.value for e in at.error)
     at.sidebar.button[0].click().run()          # Reset to locked settings
     assert not at.error
+
+
+def test_messy_storm_and_text_model_options_run():
+    at = open_page(PAGES[1])
+    at.sidebar.selectbox[0].set_value("Messy storm A (seed 501)").run()
+    assert not at.exception
+    at.sidebar.radio[1].set_value("Keywords (baseline)").run()     # Safety check method
+    assert not at.exception
+
+
+def test_page_3_shows_messy_and_hazard_tabs():
+    at = open_page(PAGES[2])
+    assert not at.exception
+    assert [t.label for t in at.tabs] == ["Clean storms", "Messy storms", "Hazard wording (second AI step)"]

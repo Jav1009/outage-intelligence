@@ -5,12 +5,14 @@ import streamlit as st
 
 from config import (SEED_STORM1, SEED_STORM2, EPS_KM, MIN_SAMPLES, ZONES, DESCRIPTIONS,
                     HOSPITAL_RADIUS_KM, TUNE_SEEDS, TEST_SEEDS, STORM_START,
-                    MAX_CUSTOMERS_PER_REPORT)
+                    MAX_CUSTOMERS_PER_REPORT, MESSY_EPS_KM, MESSY_MIN_SAMPLES,
+                    MESSY_TUNE_SEEDS, MESSY_TEST_SEEDS)
 from modules.simulate import generate_storm, make_live_reports
 from modules.cluster import cluster_reports, baseline_by_zone
 from modules.evaluate import (cluster_accuracy, incident_summary, incident_outcomes,
-                              score_storms, summarise_storms, eps_sweep)
-from modules.priority import build_priority_list, isolated_hazard_reports
+                              score_storms, summarise_storms, eps_sweep, score_messy_storms)
+from modules.priority import build_priority_list, isolated_hazard_reports, is_hazard
+from modules.hazard import load_model, model_hazard, hazard_scores
 from modules.jamaica_map import make_report_map, make_pin_map, label, ISLAND, STORM_AREA
 from modules.report_store import (load_entered_reports, add_entered_report,
                                   clear_entered_reports, as_analysis_reports)
@@ -19,16 +21,40 @@ OFFLINE = "Jamaica outline (offline)"
 ONLINE = "OpenStreetMap (needs internet)"
 PAGES = ["1. Map and incidents", "2. Priority list", "3. Accuracy check", "4. Enter reports"]
 
-st.set_page_config(page_title="Outage Intelligence", layout="wide")
+st.set_page_config(page_title="Outage Intelligence", layout="wide", page_icon="💡")
 st.title("⚡ Outage Intelligence")
 st.warning(
     "Research Prototype: Simulated Utility Data. Zones, hospitals and reports are fictional."
 )
 
 
+STORMS = {   # label: (seed, messy)
+    "Storm 2 (reported)": (SEED_STORM2, False),
+    "Storm 1 (tuning)": (SEED_STORM1, False),
+    "Messy storm A (seed 501)": (501, True),
+    "Messy storm B (seed 502)": (502, True),
+}
+
+
 @st.cache_data
-def load_storm(seed):
-    return generate_storm(seed)
+def load_storm(seed, messy=False):
+    return generate_storm(seed, messy)
+
+
+@st.cache_resource
+def hazard_model():
+    return load_model()
+
+
+@st.cache_data
+def messy_scores():
+    return score_messy_storms(MESSY_TEST_SEEDS, EPS_KM, MIN_SAMPLES, MESSY_EPS_KM, MESSY_MIN_SAMPLES)
+
+
+@st.cache_data
+def hazard_test_scores():
+    text = pd.concat([generate_storm(s, messy=True)["description"] for s in MESSY_TEST_SEEDS])
+    return hazard_scores(text.reset_index(drop=True), hazard_model()), len(text)
 
 
 @st.cache_data
@@ -52,10 +78,8 @@ def show_map(data, column, title, truth=False, priority=None):
 page = st.sidebar.radio("Page", PAGES)
 
 st.sidebar.header("Explore")
-storm_choice = st.sidebar.selectbox(
-    "Storm to show", ["Storm 2 (reported)", "Storm 1 (tuning)"]
-)
-seed = SEED_STORM2 if storm_choice.startswith("Storm 2") else SEED_STORM1
+storm_choice = st.sidebar.selectbox("Storm to show", list(STORMS))
+seed, messy_storm = STORMS[storm_choice]
 
 
 def reset_to_locked():
@@ -72,30 +96,43 @@ min_samples = st.sidebar.slider(
 st.sidebar.button("Reset to locked settings", on_click=reset_to_locked)
 
 exploring = (round(eps_km, 2), min_samples) != (round(EPS_KM, 2), MIN_SAMPLES)
+if messy_storm and page[0] in "12":
+    st.info(
+        "Messy storm: duplicates, late reports, location errors and stretched-out incidents. "
+        f"The locked {EPS_KM} km / {MIN_SAMPLES} settings were tuned on clean storms. "
+        "See page 3 for how they cope."
+    )
 if exploring and page[0] in "12":
     st.error(
         f"Exploring: these settings ({eps_km} km, {min_samples} reports) were NOT tested. "
         f"The tested, locked settings are {EPS_KM} km and {MIN_SAMPLES} reports."
     )
 
+safety_method = st.sidebar.radio(
+    "Safety check method", ["Text model (trained)", "Keywords (baseline)"],
+    help="Flags reports that sound dangerous. It never changes a priority level.",
+)
+hazard_fn = (lambda d: model_hazard(d, hazard_model())) if safety_method.startswith("Text") else is_hazard
+
 background = st.sidebar.radio("Map background", [OFFLINE, ONLINE])
 map_view = st.sidebar.radio("Map view", [STORM_AREA, ISLAND], horizontal=True)
 st.sidebar.caption(
-    "Sliders affect pages 1 and 2 only. Page 3 always uses the locked settings."
+    "Sliders affect pages 1 and 2 only. Page 3 uses fixed, stated settings."
 )
 
 # ---------------- Live demo reports (pages 1 and 2 only) ----------------
 if "live" not in st.session_state:
     st.session_state.live = pd.DataFrame()
 
-base_storm = load_storm(seed)
+base_storm = load_storm(seed, messy_storm)
 
 st.sidebar.header("Add live reports")
 live_zone = st.sidebar.selectbox("Zone", list(ZONES))
 live_east = st.sidebar.slider("Km east of zone centre", -4.0, 4.0, 2.0, 0.5)
 live_north = st.sidebar.slider("Km north of zone centre", -4.0, 4.0, 2.0, 0.5)
 live_n = st.sidebar.slider("Number of reports", 1, 10, 5)
-live_desc = st.sidebar.selectbox("Report wording", ["Random"] + DESCRIPTIONS)
+live_desc = st.sidebar.selectbox(
+    "Report wording", ["Random"] + DESCRIPTIONS + ["Cable is lying across the road, very dangerous"])
 
 if st.sidebar.button("Add reports"):
     current = pd.concat([base_storm, st.session_state.live], ignore_index=True)
@@ -172,7 +209,7 @@ elif page.startswith("2"):
     st.caption(
         "Ranked by written rules, not by AI. The AI part is the grouping on page 1."
     )
-    pr = build_priority_list(df)
+    pr = build_priority_list(df, hazard_fn=hazard_fn)
 
     def colour_row(row):
         colours = {"Critical": "#f8d7da", "High": "#fff3cd", "Routine": "#d4edda"}
@@ -193,7 +230,7 @@ elif page.startswith("2"):
     )
 
     st.markdown("**Isolated reports needing attention** (hazard wording, no nearby incident)")
-    iso = isolated_hazard_reports(df)
+    iso = isolated_hazard_reports(df, hazard_fn=hazard_fn)
     if iso.empty:
         st.caption("None in this storm.")
     else:
@@ -212,82 +249,149 @@ elif page.startswith("2"):
 # ---------------- Page 3 ----------------
 elif page.startswith("3"):
     st.subheader("Accuracy check")
-    scores = test_storm_scores()
-    summary = summarise_storms(scores)
-    st.caption(
-        f"Locked settings: {EPS_KM} km and {MIN_SAMPLES} reports. Our first settings (0.6 km) were "
-        "tuned on one easy storm: they scored 100% there but only 85% on 10 new storms "
-        "(docs/multi_storm_results_first_try.txt). So we re-tuned on 10 storms "
-        f"(seeds {TUNE_SEEDS[0]} to {TUNE_SEEDS[-1]}) and tested once on {len(TEST_SEEDS)} new "
-        f"storms (seeds {TEST_SEEDS[0]} to {TEST_SEEDS[-1]}). Nothing was changed after that test."
-    )
-    dbscan = summary.loc["DBSCAN (locked settings)"]
-    zone = summary.loc["Zone baseline"]
-    c1, c2, c3 = st.columns(3)
-    c1.metric("DBSCAN: mean placed correctly", f"{dbscan['mean_accuracy']:.0%}",
-              help=f"Worst storm {dbscan['worst_accuracy']:.0%}, best {dbscan['best_accuracy']:.0%}")
-    c2.metric("Zone baseline: mean placed correctly", f"{zone['mean_accuracy']:.0%}",
-              help=f"Worst storm {zone['worst_accuracy']:.0%}, best {zone['best_accuracy']:.0%}")
-    c3.metric("DBSCAN: incidents found per storm", f"{dbscan['incidents_found_per_storm']:.1f} of 7")
 
-    st.markdown(f"**Results over {len(TEST_SEEDS)} test storms (mean and range)**")
-    nice = summary.rename(columns=lambda c: c.replace("_", " ").capitalize())
-    pct = ["Mean accuracy", "Worst accuracy", "Best accuracy"]
-    st.dataframe(nice.style.format({**{c: "{:.0%}" for c in pct}, "Incidents found per storm": "{:.1f}"}),
-                 width="stretch")
-    st.markdown("**Accuracy in each test storm**")
-    per_storm = scores.pivot(index="seed", columns="method", values="accuracy")
-    st.dataframe(per_storm.style.format("{:.0%}"), width="stretch")
-    rule = summary.loc["Distance rule (no minimum)"]
-    gap = dbscan["mean_accuracy"] - rule["mean_accuracy"]
-    verdict = ("DBSCAN scored higher than" if gap > 0.005 else
-               "DBSCAN scored about the same as" if gap > -0.005 else
-               "DBSCAN scored lower than")
-    st.caption(
-        "The distance rule uses the same distance setting as DBSCAN but has no minimum-group rule. "
-        f"It is a stronger no-AI baseline than grouping by zone. On these storms {verdict} the "
-        f"distance rule ({dbscan['mean_accuracy']:.1%} against {rule['mean_accuracy']:.1%}), "
-        "so DBSCAN's clear gain is over the zone baseline only."
-    )
+    tab_clean, tab_messy, tab_hazard = st.tabs(
+        ["Clean storms", "Messy storms", "Hazard wording (second AI step)"])
 
-    st.markdown("**How the distance setting changes accuracy (tuning storms)**")
-    curve = tuning_curve()
-    fig = px.line(curve, x="eps_km", y=["mean_accuracy", "worst_accuracy"], markers=True,
-                  labels={"eps_km": "Max distance between reports (km)", "value": "Placed correctly",
-                          "variable": ""}, height=320)
-    fig.add_vline(x=EPS_KM, line_dash="dash", annotation_text="locked")
-    fig.update_yaxes(tickformat=".0%", range=[0.5, 1.0])
-    st.plotly_chart(fig, width="stretch")
+    with tab_messy:
+        st.caption(
+            "Real storms are messier than our first simulation: reports are duplicated, arrive late, "
+            "carry phone-location errors, and some incidents stretch along a power line or stay small. "
+            f"Scored on {len(MESSY_TEST_SEEDS)} fresh messy storms (seeds {MESSY_TEST_SEEDS[0]} to "
+            f"{MESSY_TEST_SEEDS[-1]}). A second setting was chosen on separate messy tuning storms "
+            f"(seeds {MESSY_TUNE_SEEDS[0]} to {MESSY_TUNE_SEEDS[-1]})."
+        )
+        ms = messy_scores()
+        locked_row = ms.loc["DBSCAN (locked settings)"]
+        tuned_row = ms.loc[f"DBSCAN (messy-tuned {MESSY_EPS_KM} km / {MESSY_MIN_SAMPLES})"]
+        zone_row = ms.loc["Zone baseline"]
+        m1, m2, m3 = st.columns(3)
+        m1.metric(f"DBSCAN, locked {EPS_KM} km / {MIN_SAMPLES}", f"{locked_row['mean_accuracy']:.0%}",
+                  help="The clean-storm settings, unchanged")
+        m2.metric(f"DBSCAN, messy-tuned {MESSY_EPS_KM} km / {MESSY_MIN_SAMPLES}", f"{tuned_row['mean_accuracy']:.0%}")
+        m3.metric("Zone baseline", f"{zone_row['mean_accuracy']:.0%}")
+        pct_cols = {c: "{:.0%}" for c in ["mean_accuracy", "worst_accuracy", "best_accuracy"]}
+        st.dataframe(ms.style.format({**pct_cols, "incidents_found_per_storm": "{:.1f}"}),
+                     width="stretch")
+        clean_mean = summarise_storms(test_storm_scores()).loc["DBSCAN (locked settings)", "mean_accuracy"]
+        drop = (clean_mean - locked_row["mean_accuracy"]) * 100
+        same = abs(tuned_row["mean_accuracy"] - ms.loc[f"Distance rule ({MESSY_EPS_KM} km, no minimum)", "mean_accuracy"]) < 1e-9
+        st.caption(
+            f"What this shows: messy reports cost DBSCAN about {drop:.0f} points with the locked settings, "
+            f"and it missed {int(locked_row['total_missed'])} incidents across the storms, because small "
+            "incidents end up with fewer than 3 reports. "
+            + ("The best setting on messy storms uses a minimum of 2, which makes DBSCAN behave like the "
+               "simple distance rule (identical scores), so the AI adds nothing over the rule here. "
+               if same else "")
+            + "Both clearly beat grouping by zone."
+        )
 
-    st.markdown("**One example storm: Storm 2**")
-    storm2 = load_storm(SEED_STORM2)
-    ai = cluster_reports(storm2, EPS_KM, MIN_SAMPLES)
-    base = baseline_by_zone(storm2)
-    ai_s, base_s = incident_summary(ai), incident_summary(base)
-    table = pd.DataFrame(
-        [
-            {"Method": "DBSCAN", "Placed correctly": f"{cluster_accuracy(ai):.0%}",
-             **{k.capitalize(): v for k, v in ai_s.items()}},
-            {"Method": "Baseline (group by zone)", "Placed correctly": f"{cluster_accuracy(base):.0%}",
-             **{k.capitalize(): v for k, v in base_s.items()}},
-        ]
-    )
-    st.dataframe(table, width="stretch", hide_index=True)
-    ai_o, base_o = incident_outcomes(ai), incident_outcomes(base)
-    per_incident = pd.DataFrame(
-        {
-            "Incident": [label(i) for i in ai_o],
-            "DBSCAN": list(ai_o.values()),
-            "Baseline": [base_o[i] for i in ai_o],
-        }
-    )
-    st.dataframe(per_incident, width="stretch", hide_index=True)
+    with tab_hazard:
+        st.caption(
+            "The second AI step is a small text model (TF-IDF + logistic regression) that flags "
+            "reports that sound dangerous even when the keywords 'sparks' or 'line down' are missing. "
+            "It only feeds the Safety check note and never changes a priority level."
+        )
+        hs, n_reports = hazard_test_scores()
+        st.markdown(f"**{n_reports} reports from {len(MESSY_TEST_SEEDS)} messy test storms, "
+                    "written with wording the model never saw in training**")
+        st.dataframe(hs.style.format({"precision": "{:.0%}", "recall": "{:.0%}"}), width="stretch")
+        st.warning(
+            "Read these numbers carefully. We wrote both the training phrases and the test phrases, "
+            "and we wrote the test hazards in different words from the keywords on purpose. So the "
+            "keyword rule scoring 0% and the model 100% shows the *idea* works on our invented wording. "
+            "It does not mean the model would be that good on real customer calls. "
+            "The keyword rule is perfect when the wording is only the original six phrases. "
+            "A fairer test would use phrases written by someone outside the team."
+        )
 
-    st.markdown(
-        "**Limits:** the data is simulated, so this shows the software works, not that it would work "
-        "on real outage reports. The answer key comes from our own simulation, and the simulation "
-        "suits DBSCAN. Storm 2 is one example, not the headline: use the 10-storm mean."
-    )
+        st.markdown("**Try it:** type a report and see what each method says")
+        probe = st.text_input("Report wording", "Cable is lying across the road, very dangerous")
+        if probe.strip():
+            one = pd.Series([probe])
+            c_key, c_mod = st.columns(2)
+            c_key.metric("Keywords", "Hazard" if bool(is_hazard(one)[0]) else "Not flagged")
+            c_mod.metric("Text model", "Hazard" if bool(model_hazard(one, hazard_model())[0]) else "Not flagged")
+            st.caption("The model leans on words like wire, pole and burning. It can be fooled, for "
+                       "example by 'the wires look fine', and it can miss a hazard described in words it has not seen.")
+
+    with tab_clean:
+        scores = test_storm_scores()
+        summary = summarise_storms(scores)
+        st.caption(
+            f"Locked settings: {EPS_KM} km and {MIN_SAMPLES} reports. Our first settings (0.6 km) were "
+            "tuned on one easy storm: they scored 100% there but only 85% on 10 new storms "
+            "(docs/multi_storm_results_first_try.txt). So we re-tuned on 10 storms "
+            f"(seeds {TUNE_SEEDS[0]} to {TUNE_SEEDS[-1]}) and tested once on {len(TEST_SEEDS)} new "
+            f"storms (seeds {TEST_SEEDS[0]} to {TEST_SEEDS[-1]}). Nothing was changed after that test."
+        )
+        dbscan = summary.loc["DBSCAN (locked settings)"]
+        zone = summary.loc["Zone baseline"]
+        c1, c2, c3 = st.columns(3)
+        c1.metric("DBSCAN: mean placed correctly", f"{dbscan['mean_accuracy']:.0%}",
+                  help=f"Worst storm {dbscan['worst_accuracy']:.0%}, best {dbscan['best_accuracy']:.0%}")
+        c2.metric("Zone baseline: mean placed correctly", f"{zone['mean_accuracy']:.0%}",
+                  help=f"Worst storm {zone['worst_accuracy']:.0%}, best {zone['best_accuracy']:.0%}")
+        c3.metric("DBSCAN: incidents found per storm", f"{dbscan['incidents_found_per_storm']:.1f} of 7")
+
+        st.markdown(f"**Results over {len(TEST_SEEDS)} test storms (mean and range)**")
+        nice = summary.rename(columns=lambda c: c.replace("_", " ").capitalize())
+        pct = ["Mean accuracy", "Worst accuracy", "Best accuracy"]
+        st.dataframe(nice.style.format({**{c: "{:.0%}" for c in pct}, "Incidents found per storm": "{:.1f}"}),
+                     width="stretch")
+        st.markdown("**Accuracy in each test storm**")
+        per_storm = scores.pivot(index="seed", columns="method", values="accuracy")
+        st.dataframe(per_storm.style.format("{:.0%}"), width="stretch")
+        rule = summary.loc["Distance rule (no minimum)"]
+        gap = dbscan["mean_accuracy"] - rule["mean_accuracy"]
+        verdict = ("DBSCAN scored higher than" if gap > 0.005 else
+                   "DBSCAN scored about the same as" if gap > -0.005 else
+                   "DBSCAN scored lower than")
+        st.caption(
+            "The distance rule uses the same distance setting as DBSCAN but has no minimum-group rule. "
+            f"It is a stronger no-AI baseline than grouping by zone. On these storms {verdict} the "
+            f"distance rule ({dbscan['mean_accuracy']:.1%} against {rule['mean_accuracy']:.1%}), "
+            "so DBSCAN's clear gain is over the zone baseline only."
+        )
+
+        st.markdown("**How the distance setting changes accuracy (tuning storms)**")
+        curve = tuning_curve()
+        fig = px.line(curve, x="eps_km", y=["mean_accuracy", "worst_accuracy"], markers=True,
+                      labels={"eps_km": "Max distance between reports (km)", "value": "Placed correctly",
+                              "variable": ""}, height=320)
+        fig.add_vline(x=EPS_KM, line_dash="dash", annotation_text="locked")
+        fig.update_yaxes(tickformat=".0%", range=[0.5, 1.0])
+        st.plotly_chart(fig, width="stretch")
+
+        st.markdown("**One example storm: Storm 2**")
+        storm2 = load_storm(SEED_STORM2)
+        ai = cluster_reports(storm2, EPS_KM, MIN_SAMPLES)
+        base = baseline_by_zone(storm2)
+        ai_s, base_s = incident_summary(ai), incident_summary(base)
+        table = pd.DataFrame(
+            [
+                {"Method": "DBSCAN", "Placed correctly": f"{cluster_accuracy(ai):.0%}",
+                 **{k.capitalize(): v for k, v in ai_s.items()}},
+                {"Method": "Baseline (group by zone)", "Placed correctly": f"{cluster_accuracy(base):.0%}",
+                 **{k.capitalize(): v for k, v in base_s.items()}},
+            ]
+        )
+        st.dataframe(table, width="stretch", hide_index=True)
+        ai_o, base_o = incident_outcomes(ai), incident_outcomes(base)
+        per_incident = pd.DataFrame(
+            {
+                "Incident": [label(i) for i in ai_o],
+                "DBSCAN": list(ai_o.values()),
+                "Baseline": [base_o[i] for i in ai_o],
+            }
+        )
+        st.dataframe(per_incident, width="stretch", hide_index=True)
+
+        st.markdown(
+            "**Limits:** the data is simulated, so this shows the software works, not that it would work "
+            "on real outage reports. The answer key comes from our own simulation, and the simulation "
+            "suits DBSCAN. Storm 2 is one example, not the headline: use the 10-storm mean."
+        )
 
 # ---------------- Page 4 ----------------
 else:

@@ -8,6 +8,24 @@ SEED_STORM2 = 7    # storm used for the REPORTED score (never tune on it)
 TUNE_SEEDS = list(range(201, 211))   # used to choose eps and min_samples
 TEST_SEEDS = list(range(301, 311))   # used once to report the score
 
+# Messy storms (page 3 and the "Messy storm" choices). Tune on 401-410, test once on 501-510.
+MESSY_TUNE_SEEDS = list(range(401, 411))
+MESSY_TEST_SEEDS = list(range(501, 511))
+MESSY = {
+    "location_error_km": 0.30,   # extra phone/GPS error on every report
+    "thin_incidents": 2,         # incidents stretched along a power line, not round
+    "thin_length_km": 1.2,
+    "shrink_chance": 0.30,       # chance an incident ends up with only 45-65% of its reports
+    "duplicate_share": 0.12,     # share of reports repeated by the same household
+    "late_share": 0.25,          # share of reports that arrive 30-150 minutes late
+    "extra_noise": 12,           # extra isolated reports, spread about 4 km
+}
+
+# Best settings on the MESSY tuning storms (seeds 401-410), see tests/tune_messy_storms.py.
+# Reported next to the locked clean settings, never instead of them.
+MESSY_EPS_KM = 0.5
+MESSY_MIN_SAMPLES = 2
+
 STORM_START = "2026-11-20 18:00"
 
 # 6 fictional zones (centres are made up, not real JPS zones)

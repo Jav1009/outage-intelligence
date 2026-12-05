@@ -48,12 +48,14 @@ def is_hazard(descriptions):
     return hit
 
 
-def build_priority_list(df, pred_col="predicted_incident_id"):
+def build_priority_list(df, pred_col="predicted_incident_id", hazard_fn=None):
     """One row per possible incident, ranked most urgent first.
 
     Tie-break: more customers first, then more reports.
     The Safety check column is information only. It never changes the level.
+    hazard_fn(descriptions) -> True/False per report; default is the keyword rule.
     """
+    hazard_fn = hazard_fn or is_hazard
     columns = ["rank", "incident", "priority", "reason", "safety",
                "customers_affected", "reports", "zones", "first_report",
                "latitude", "longitude"]
@@ -63,7 +65,7 @@ def build_priority_list(df, pred_col="predicted_incident_id"):
         customers = int(g["customers_affected"].sum())
         centre_lat, centre_lon = g["latitude"].mean(), g["longitude"].mean()
         level, reason = priority_level(customers, nearest_hospital(centre_lat, centre_lon))
-        hazards = int(is_hazard(g["description"]).sum())
+        hazards = int(hazard_fn(g["description"]).sum())
         rows.append({
             "incident": inc_id,
             "priority": level,
@@ -88,10 +90,11 @@ def build_priority_list(df, pred_col="predicted_incident_id"):
     return out.reset_index(drop=True)
 
 
-def isolated_hazard_reports(df, pred_col="predicted_incident_id"):
+def isolated_hazard_reports(df, pred_col="predicted_incident_id", hazard_fn=None):
     """Isolated reports that mention a hazard word (a downed line is a safety issue
     even when nobody else nearby reported it)."""
+    hazard_fn = hazard_fn or is_hazard
     iso = df[df[pred_col] == 0]
     keep = ["report_id", "time", "service_zone", "description",
             "customers_affected", "latitude", "longitude"]
-    return iso[is_hazard(iso["description"])][keep].reset_index(drop=True)
+    return iso[hazard_fn(iso["description"])][keep].reset_index(drop=True)

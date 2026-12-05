@@ -50,7 +50,7 @@ def incident_summary(df, pred_col=PRED, true_col=TRUE):
     return result
 
 
-def score_storms(seeds, eps_km, min_samples):
+def score_storms(seeds, eps_km, min_samples, messy=False):
     """Score DBSCAN and both baselines on several storms. One row per storm and method."""
     import pandas as pd
     from modules.simulate import generate_storm
@@ -58,7 +58,7 @@ def score_storms(seeds, eps_km, min_samples):
 
     rows = []
     for seed in seeds:
-        storm = generate_storm(seed)
+        storm = generate_storm(seed, messy)
         methods = {
             "DBSCAN (locked settings)": cluster_reports(storm, eps_km, min_samples),
             "Distance rule (no minimum)": baseline_distance_rule(storm, eps_km),
@@ -83,15 +83,32 @@ def summarise_storms(res):
     ).round(3)
 
 
-def eps_sweep(seeds, eps_values, min_samples):
+def eps_sweep(seeds, eps_values, min_samples, messy=False):
     """Mean accuracy of DBSCAN on several storms for each distance setting."""
     import pandas as pd
     from modules.simulate import generate_storm
     from modules.cluster import cluster_reports
 
-    storms = [generate_storm(s) for s in seeds]
+    storms = [generate_storm(s, messy) for s in seeds]
     rows = []
     for eps in eps_values:
         accs = [cluster_accuracy(cluster_reports(s, eps, min_samples)) for s in storms]
         rows.append({"eps_km": eps, "mean_accuracy": sum(accs) / len(accs), "worst_accuracy": min(accs)})
     return pd.DataFrame(rows)
+
+
+def score_messy_storms(seeds, eps, min_samples, messy_eps, messy_min_samples):
+    """Summary on messy storms: DBSCAN with the locked clean settings and with the settings
+    chosen on messy tuning storms, each next to a distance rule at the same distance,
+    plus the zone baseline."""
+    import pandas as pd
+
+    locked = score_storms(seeds, eps, min_samples, messy=True)
+    tuned = score_storms(seeds, messy_eps, messy_min_samples, messy=True)
+    tuned = tuned[~tuned["method"].str.startswith("Zone")].copy()
+    tuned["method"] = tuned["method"].map({
+        "DBSCAN (locked settings)": f"DBSCAN (messy-tuned {messy_eps} km / {messy_min_samples})",
+        "Distance rule (no minimum)": f"Distance rule ({messy_eps} km, no minimum)"})
+    locked["method"] = locked["method"].replace(
+        {"Distance rule (no minimum)": f"Distance rule ({eps} km, no minimum)"})
+    return summarise_storms(pd.concat([locked, tuned], ignore_index=True))
